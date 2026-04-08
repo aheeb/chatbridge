@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chatbridge"
+version = "0.1.0"
+description = "Stateless, project-scoped, token-budgeted chat context for AI coding agents. Read-only CLI across Cursor, opencode, T3 Code, Codex, and Claude Code."
+requires-python = ">=3.10"
+authors = [{ name = "Andri Heeb" }]
+readme = "README.md"
+license = { text = "MIT" }
+keywords = ["cli", "ai", "agents", "chat-history", "cursor", "claude-code", "codex", "opencode", "t3-code"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development",
+    "Topic :: Utilities",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/aheeb/chatbridge"
+Repository = "https://github.com/aheeb/chatbridge"
+Issues = "https://github.com/aheeb/chatbridge/issues"
+
+[project.scripts]
+chatbridge = "chatbridge.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
