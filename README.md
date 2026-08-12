@@ -59,11 +59,13 @@ Owning that narrow scope is the point.
 pipx install git+https://github.com/aheeb/chatbridge
 ```
 
-or, from a clone:
+or, from a clone (copies into the pipx venv — **do not** use `-e`):
 
 ```bash
-pipx install -e /path/to/chatbridge
+pipx install /path/to/chatbridge
 ```
+
+Editable installs die with `ModuleNotFoundError: No module named 'chatbridge'` the moment the clone moves (iCloud Desktop & Documents remapping is the usual case). Recover with `pipx uninstall chatbridge && pipx install git+https://github.com/aheeb/chatbridge`.
 
 After install, `chatbridge` is on your PATH. Zero runtime dependencies (stdlib only), requires Python 3.10+.
 
@@ -123,11 +125,11 @@ Every adapter implements the same four-method interface (`available`, `list_chat
 | T3 Code | `~/.t3/userdata/state.sqlite` | `projection_projects.workspace_root` → `projection_threads.project_id` |
 | Cursor | `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` | substring scan of `cursorDiskKV` for `composerData:%` rows whose JSON value contains the project path |
 | Codex (CLI + VS Code) | `~/.codex/state_5.sqlite` + rollout JSONL files in `~/.codex/sessions/YYYY/MM/DD/` (and `~/.codex/archived_sessions/`) | `threads.cwd` column; sub-agent threads (where `source` is a JSON object) are excluded by default |
-| Claude Code | Per-session JSONL files at `~/.claude/projects/<encoded-cwd>/<session-uuid>.jsonl` (with `/` → `-` in the path) | Directory name matches the encoded project path; the `cwd` field inside each record is cross-checked to disambiguate paths containing `-`. Task-tool sub-agent turns (`isSidechain: true`) are excluded |
+| Claude Code | Per-session JSONL files at `~/.claude/projects/<encoded-cwd>/<session-uuid>.jsonl` (every non-alphanumeric character → `-`) | Directory name matches the encoded project path (and iCloud/symlink aliases of it); the `cwd` field inside each record is cross-checked to disambiguate lossy encodings. Task-tool sub-agent turns (`isSidechain: true`) are excluded |
 
 All SQLite databases are opened **read-only** (`mode=ro`). JSONL files are opened read-only. chatbridge never writes to any tool's data directory — ever.
 
-The project root is detected by walking up from `$PWD` to the nearest `.git` directory (or `--project` overrides it).
+The project root is detected by walking up from `$PWD` to the nearest `.git` directory (or `--project` overrides it). Adapters also query iCloud/symlink aliases of that path so history recorded before a folder move still appears.
 
 ## Platform support
 

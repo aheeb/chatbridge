@@ -43,13 +43,15 @@ class OpencodeAdapter(Adapter):
             return []
         with ro_connect(self.DB_PATH) as conn:
             cur = conn.cursor()
+            keys = project.path_keys()
+            placeholders = ",".join("?" * len(keys))
             query = (
                 "SELECT s.id, s.title, s.directory, s.version, s.time_created, s.time_updated, "
                 "       (SELECT COUNT(*) FROM message m WHERE m.session_id = s.id) AS msg_count "
                 "FROM session s "
-                "WHERE s.directory = ? "
+                f"WHERE s.directory IN ({placeholders}) "
             )
-            params: list = [str(project.path)]
+            params: list = list(keys)
             if since is not None:
                 query += "AND s.time_updated >= ? "
                 params.append(int(since.timestamp() * 1000))

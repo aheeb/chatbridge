@@ -11,7 +11,8 @@ Schema (verified 2026-04):
             TEXT, model TEXT, tokens_used INTEGER, archived INTEGER,
             archived_at INTEGER, git_branch TEXT, git_sha TEXT, ...)
 
-Project scoping is a clean ``WHERE cwd = ?`` — no substring hacks needed.
+Project scoping is ``WHERE cwd IN (path keys)`` so iCloud/symlink aliases
+of the same checkout still match.
 
 Subagent threads (where ``source`` is a JSON object like
 ``{"subagent":...}``) are excluded from the default listing: they are
@@ -61,14 +62,16 @@ class CodexAdapter(Adapter):
         if not self.available():
             return []
 
+        keys = project.path_keys()
+        placeholders = ",".join("?" * len(keys))
         query = (
             "SELECT id, rollout_path, title, first_user_message, source, cwd, "
             "       model, created_at, updated_at, tokens_used, archived "
             "FROM threads "
-            "WHERE cwd = ? "
+            f"WHERE cwd IN ({placeholders}) "
             "  AND substr(source, 1, 1) != '{' "
         )
-        params: list = [str(project.path)]
+        params: list = list(keys)
         if since is not None:
             query += "AND updated_at >= ? "
             params.append(int(since.timestamp()))

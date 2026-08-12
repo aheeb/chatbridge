@@ -67,17 +67,15 @@ class CursorAdapter(Adapter):
         if not self.available():
             return []
 
-        path_str = str(project.path)
-        # Two substrings that are precise enough to avoid cross-project
-        # collisions: the path inside a JSON string and the path followed by
-        # a trailing slash (covers file selections).
-        like_patterns = [f"%{path_str}%"]
+        keys = project.path_keys()
+        like_clauses = " OR ".join(["value LIKE ?"] * len(keys))
+        like_patterns = [f"%{key}%" for key in keys]
 
         chats: list[Chat] = []
         with ro_connect(self.GLOBAL_DB) as conn:
             rows = conn.execute(
                 "SELECT key, value FROM cursorDiskKV "
-                "WHERE key LIKE 'composerData:%' AND value LIKE ?",
+                f"WHERE key LIKE 'composerData:%' AND ({like_clauses})",
                 like_patterns,
             ).fetchall()
             for row in rows:
@@ -94,7 +92,7 @@ class CursorAdapter(Adapter):
                         id=self.prefixed(cid),
                         tool=self.name,
                         title=data.get("name") or "(untitled)",
-                        project_path=path_str,
+                        project_path=str(project.path),
                         created_at=to_datetime(data.get("createdAt")),
                         updated_at=to_datetime(data.get("lastUpdatedAt")),
                         model=_extract_model(data),
@@ -204,7 +202,7 @@ class CursorAdapter(Adapter):
 
     def _matching_workspaces(self, project: Project) -> Iterator[Path]:
         """Yield workspace directories whose workspace.json points at ``project.path``."""
-        target = str(project.path).rstrip("/")
+        targets = {key.rstrip("/") for key in project.path_keys()}
         for ws_json in self.WORKSPACE_STORAGE.glob("*/workspace.json"):
             try:
                 data = json.loads(ws_json.read_text())
@@ -214,7 +212,7 @@ class CursorAdapter(Adapter):
             if not folder:
                 continue
             decoded = _decode_file_uri(folder).rstrip("/")
-            if decoded == target:
+            if decoded in targets:
                 yield ws_json.parent
 
     def _composer_ids_in_workspace(self, ws_dir: Path) -> list[str]:

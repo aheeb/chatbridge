@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chatbridge"
-version = "0.1.0"
+version = "0.1.1"
 description = "Stateless, project-scoped, token-budgeted chat context for AI coding agents. Read-only CLI across Cursor, opencode, T3 Code, Codex, and Claude Code."
 requires-python = ">=3.10"
 authors = [{ name = "Andri Heeb" }]

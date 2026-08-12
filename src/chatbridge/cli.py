@@ -332,6 +332,9 @@ def _cmd_list(args: argparse.Namespace) -> int:
         print(chats_to_json(all_chats))
     else:
         print(f"project: {project.path}")
+        aliases = [k for k in project.path_keys() if k != str(project.path)]
+        if aliases:
+            print(f"aliases: {', '.join(aliases)}")
         if project.git_remote:
             print(f"git:     {project.git_remote}")
         print()
@@ -577,6 +580,8 @@ def _cmd_search(args: argparse.Namespace) -> int:
 
 
 def _cmd_doctor(_: argparse.Namespace) -> int:
+    _print_install_health()
+    _print_project_health()
     for cls in ALL_ADAPTERS:
         ad = cls()
         h = ad.health()
@@ -587,6 +592,50 @@ def _cmd_doctor(_: argparse.Namespace) -> int:
             print(f"        {k}: {v}")
         print()
     return 0
+
+
+def _print_install_health() -> None:
+    import json as _json
+
+    import chatbridge
+
+    loc = Path(chatbridge.__file__).resolve()
+    print("[OK  ] install")
+    print(f"        version: {chatbridge.__version__}")
+    print(f"        module: {loc}")
+    meta_path = Path.home() / ".local/pipx/venvs/chatbridge/pipx_metadata.json"
+    if not meta_path.exists():
+        print()
+        return
+    try:
+        meta = _json.loads(meta_path.read_text())
+    except (OSError, ValueError):
+        print()
+        return
+    pkg = meta.get("main_package") or {}
+    src = pkg.get("package_or_url")
+    pip_args = pkg.get("pip_args") or []
+    if src:
+        print(f"        pipx: {src}")
+    if "--editable" in pip_args or "-e" in pip_args:
+        print(
+            "        warning: editable install — moving the source tree breaks the CLI"
+        )
+        if isinstance(src, str) and not Path(src).exists():
+            print(f"        warning: source path missing: {src}")
+    print()
+
+
+def _print_project_health() -> None:
+    project = detect_project()
+    print("[OK  ] project")
+    print(f"        path: {project.path}")
+    for alias in project.path_keys():
+        if alias != str(project.path):
+            print(f"        alias: {alias}")
+    if project.git_remote:
+        print(f"        git: {project.git_remote}")
+    print()
 
 
 # ---------------------------------------------------------------------------

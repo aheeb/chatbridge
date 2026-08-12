@@ -36,11 +36,12 @@ class T3Adapter(Adapter):
         return self.DB_PATH.exists()
 
     def _find_project_ids(self, conn, project: Project) -> list[str]:
-        path_str = str(project.path)
+        keys = project.path_keys()
+        placeholders = ",".join("?" * len(keys))
         rows = conn.execute(
             "SELECT project_id FROM projection_projects "
-            "WHERE workspace_root = ? AND deleted_at IS NULL",
-            (path_str,),
+            f"WHERE workspace_root IN ({placeholders}) AND deleted_at IS NULL",
+            list(keys),
         ).fetchall()
         return [r["project_id"] for r in rows]
 

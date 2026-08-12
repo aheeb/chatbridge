@@ -4,8 +4,10 @@ Reads append-only JSONL session files at:
 
     ~/.claude/projects/<encoded-cwd>/<session-uuid>.jsonl
 
-The encoded-cwd is the absolute project path with every '/' replaced by '-'.
-For example ``/Users/me/Documents/GitHub/foo`` → ``-Users-me-Documents-GitHub-foo``.
+The encoded-cwd is the absolute project path with every non-alphanumeric
+character replaced by ``-``. For example
+``/Users/me/Documents/GitHub/foo`` → ``-Users-me-Documents-GitHub-foo``,
+and ``.../Documents - Andri's Mac/foo`` → ``...-Documents---Andri-s-Mac-foo``.
 
 Each file is an append-only stream of events written by Claude Code as the
 session progresses. The session UUID is the filename stem and matches the
@@ -42,7 +44,7 @@ from typing import ClassVar, Iterator, Optional
 
 from chatbridge.adapters.base import Adapter
 from chatbridge.models import Chat, Message, Transcript
-from chatbridge.project import Project
+from chatbridge.project import Project, path_matches_project
 from chatbridge.utils import to_datetime
 
 
@@ -70,25 +72,28 @@ class ClaudeCodeAdapter(Adapter):
         if not self.available():
             return []
 
-        proj_dir = self.PROJECTS_ROOT / _encode_project_path(project.path)
-        if not proj_dir.exists():
+        proj_dirs: list[Path] = []
+        for key in project.path_keys():
+            candidate = self.PROJECTS_ROOT / _encode_project_path(Path(key))
+            if candidate.exists() and candidate not in proj_dirs:
+                proj_dirs.append(candidate)
+        if not proj_dirs:
             return []
 
         chats: list[Chat] = []
-        target_cwd = str(project.path)
-        for jsonl in proj_dir.glob("*.jsonl"):
-            meta = _scan_session(jsonl)
-            if meta is None:
-                continue
-            # The '/'→'-' encoding is ambiguous for paths containing '-',
-            # so verify the cwd inside the file matches. If the file has no
-            # cwd we accept it (sessions started before cwd was recorded).
-            if meta.get("cwd") and meta["cwd"] != target_cwd:
-                continue
-            updated_at = meta.get("updated_at")
-            if since is not None and (updated_at is None or updated_at < since):
-                continue
-            chats.append(self._meta_to_chat(meta, jsonl))
+        for proj_dir in proj_dirs:
+            for jsonl in proj_dir.glob("*.jsonl"):
+                meta = _scan_session(jsonl)
+                if meta is None:
+                    continue
+                # Encoding is lossy for '-', spaces, and punctuation, so
+                # verify the cwd inside the file. No cwd = pre-cwd session.
+                if meta.get("cwd") and not path_matches_project(meta["cwd"], project):
+                    continue
+                updated_at = meta.get("updated_at")
+                if since is not None and (updated_at is None or updated_at < since):
+                    continue
+                chats.append(self._meta_to_chat(meta, jsonl))
 
         chats.sort(
             key=lambda c: c.updated_at or datetime.min.replace(tzinfo=_UTC),
@@ -164,7 +169,8 @@ class ClaudeCodeAdapter(Adapter):
 
 
 def _encode_project_path(p: Path) -> str:
-    return str(p).replace("/", "-")
+    """Match Claude Code's project-dir encoding: non-alphanumeric → '-'."""
+    return re.sub(r"[^A-Za-z0-9]", "-", str(p))
 
 
 _SKIP_TYPES = {"file-history-snapshot", "permission-mode", "last-prompt", "system"}
